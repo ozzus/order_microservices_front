@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   Trash2,
   Upload,
+  User,
   UserPlus,
 } from 'lucide-react';
 import './styles.css';
@@ -24,6 +25,7 @@ import './styles.css';
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
 const tokenKey = 'order_console_token';
 const adminKey = 'order_console_is_admin';
+const userEmailKey = 'order_console_user_email';
 const ADDONS = [
   { id: 'caramel', name: 'Карамельный сироп', price: 20 },
   { id: 'banana', name: 'Банановый сироп', price: 20 },
@@ -105,6 +107,11 @@ async function request(path, { method = 'GET', token, body, formData } = {}) {
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem(tokenKey);
+      localStorage.removeItem(adminKey);
+      localStorage.removeItem(userEmailKey);
+    }
     throw new Error(data?.error || data?.details || `HTTP ${response.status}`);
   }
   return data;
@@ -113,6 +120,7 @@ async function request(path, { method = 'GET', token, body, formData } = {}) {
 function App() {
   const [token, setToken] = useState(localStorage.getItem(tokenKey) || '');
   const [isAdmin, setIsAdmin] = useState(localStorage.getItem(adminKey) === 'true');
+  const [userEmail, setUserEmail] = useState(localStorage.getItem(userEmailKey) || '');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [adminOrders, setAdminOrders] = useState([]);
@@ -229,8 +237,10 @@ function App() {
       const data = await request('/login', { method: 'POST', body: { email: authForm.email, password: authForm.password } });
       localStorage.setItem(tokenKey, data.token);
       localStorage.setItem(adminKey, String(Boolean(data.is_admin)));
+      localStorage.setItem(userEmailKey, authForm.email);
       setToken(data.token);
       setIsAdmin(Boolean(data.is_admin));
+      setUserEmail(authForm.email);
       showNotice('success', data.is_admin ? 'Вход администратора выполнен.' : 'Вход выполнен.');
       setActiveView('catalog');
     } catch (error) {
@@ -241,8 +251,10 @@ function App() {
   function logout() {
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(adminKey);
+    localStorage.removeItem(userEmailKey);
     setToken('');
     setIsAdmin(false);
+    setUserEmail('');
     setOrders([]);
     setAdminOrders([]);
     setCart({});
@@ -407,8 +419,8 @@ function App() {
           <button className={activeView === 'cart' ? 'active' : ''} onClick={() => setActiveView('cart')}>
             <ShoppingCart size={18} /> Корзина <em>{cartItems.length}</em>
           </button>
-          <button className={activeView === 'orders' ? 'active' : ''} onClick={() => setActiveView('orders')} disabled={!authed}>
-            <ClipboardList size={18} /> Мои заказы
+          <button className={activeView === 'profile' ? 'active' : ''} onClick={() => setActiveView('profile')} disabled={!authed}>
+            <User size={18} /> Профиль
           </button>
           {isAdmin && (
             <>
@@ -500,13 +512,15 @@ function App() {
             onAddRecommendation={addToCart}
           />
         )}
-        {activeView === 'orders' && (
-          <OrdersTable
+        {activeView === 'profile' && (
+          <UserProfile
+            email={userEmail}
+            isAdmin={isAdmin}
             orders={orders}
             products={products}
-            onCancel={cancelOrder}
             loading={loading.orders}
-            title="История заказов"
+            onCancel={cancelOrder}
+            onGoCatalog={() => setActiveView('catalog')}
           />
         )}
         {activeView === 'adminOrders' && (
@@ -543,6 +557,7 @@ function App() {
 
 function viewTitle(view) {
   return {
+    profile: 'Профиль',
     catalog: 'Каталог товаров',
     cart: 'Корзина',
     orders: 'Мои заказы',
@@ -651,7 +666,7 @@ function CartLines({ cartItems, total, onChange, onCheckout, recommendations = [
         </div>
       ))}
       <div className="cart-total">
-        <span>Итого</span>
+        <span>?????</span>
         <strong>{formatMoney(total)}</strong>
       </div>
       {recommendations.length > 0 && (
@@ -749,6 +764,72 @@ function ProductDialog({ product, value, setValue, onToggleAddon, onClose, onSub
         </div>
       </section>
     </div>
+  );
+}
+
+function UserProfile({ email, isAdmin, orders, products, loading, onCancel, onGoCatalog }) {
+  const stats = useMemo(() => {
+    const list = normalizeList(orders);
+    return {
+      total: list.length,
+      active: list.filter((order) => canCancelOrder(order.status || 'PROCESSING')).length,
+      completed: list.filter((order) => ['2', 'COMPLETED', 'READY'].includes(String(order.status || '').toUpperCase())).length,
+      cancelled: list.filter((order) => ['3', 'CANCELLED', 'CANCELED'].includes(String(order.status || '').toUpperCase())).length,
+      sum: list.reduce((acc, order) => acc + Number(order.total || 0), 0),
+    };
+  }, [orders]);
+
+  return (
+    <section className="profile-layout">
+      <div className="profile-card">
+        <div className="profile-avatar">
+          <User size={30} />
+        </div>
+        <div>
+          <span className="eyebrow">Аккаунт</span>
+          <h2>{email || 'Пользователь'}</h2>
+          <p>{isAdmin ? 'Администратор магазина' : 'Покупатель кофейни'}</p>
+        </div>
+      </div>
+
+      <div className="profile-stats">
+        <div>
+          <span>Заказов</span>
+          <strong>{stats.total}</strong>
+        </div>
+        <div>
+          <span>Активных</span>
+          <strong>{stats.active}</strong>
+        </div>
+        <div>
+          <span>Готовых</span>
+          <strong>{stats.completed}</strong>
+        </div>
+        <div>
+          <span>Сумма</span>
+          <strong>{formatMoney(stats.sum)}</strong>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="wide-panel table-loader">Загрузка профиля...</div>
+      ) : stats.total ? (
+        <OrdersTable
+          orders={orders}
+          products={products}
+          onCancel={onCancel}
+          loading={false}
+          title="Мои заказы в профиле"
+        />
+      ) : (
+        <div className="wide-panel profile-empty">
+          <EmptyState icon={<ClipboardList />} title="Заказов пока нет" text="Когда вы оформите первый заказ, он появится в профиле вместе с составом и статусом." />
+          <button type="button" className="primary-button" onClick={onGoCatalog}>
+            <Boxes size={18} /> Перейти в каталог
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -853,7 +934,7 @@ function InventoryAdmin({ products, form, setForm, onSubmit, onDelete }) {
           <input type="number" value={form.quantity_in_stock} onChange={(event) => setForm({ ...form, quantity_in_stock: Number(event.target.value) })} placeholder="Остаток" />
           <label className="file-input">
             <Upload size={17} />
-            <span>{form.image ? form.image.name : 'Изображение'}</span>
+            <span>{form.image ? form.image.name : '???????????'}</span>
             <input type="file" accept="image/*" onChange={(event) => setForm({ ...form, image: event.target.files?.[0] || null })} />
           </label>
         </div>

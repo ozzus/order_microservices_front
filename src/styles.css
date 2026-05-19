@@ -879,6 +879,78 @@ th {
   color: #b42318;
 }
 
+.profile-layout {
+  display: grid;
+  gap: 18px;
+}
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-strong);
+  box-shadow: var(--shadow);
+}
+
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  background: #172126;
+  color: #f6c453;
+}
+
+.profile-card h2 {
+  margin: 3px 0 4px;
+  font-size: 25px;
+}
+
+.profile-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-stats div {
+  min-height: 92px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffdf9;
+}
+
+.profile-stats span,
+.profile-stats strong {
+  display: block;
+}
+
+.profile-stats span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.profile-stats strong {
+  margin-top: 10px;
+  font-size: 24px;
+  color: var(--ink);
+}
+
+.profile-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
 .empty-state,
 .table-loader {
   min-height: 220px;
@@ -1025,7 +1097,8 @@ th {
   }
 
   .content-grid,
-  .admin-layout {
+  .admin-layout,
+  .profile-stats {
     grid-template-columns: 1fr;
   }
 
@@ -1054,6 +1127,7 @@ th {
 
   .toolbar,
   .panel-heading,
+  .profile-card,
   .product-footer,
   .cart-line,
   .inventory-row {
