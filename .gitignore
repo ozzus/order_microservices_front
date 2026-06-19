@@ -3,3 +3,6 @@ dist/
 *.log
 .env
 .env.local
+
+# Claude Code context files (local only)
+CLAUDE.md
