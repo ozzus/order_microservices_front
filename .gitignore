@@ -6,3 +6,7 @@ dist/
 
 # Claude Code context files (local only)
 CLAUDE.md
+
+# Design system source (local reference only)
+surf-coffee-ds/
+*.zip
