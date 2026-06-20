@@ -97,12 +97,17 @@ async function request(path, { method = 'GET', token, body, formData } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body && !formData) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    credentials: 'include',
-    body: formData ? formData : body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: 'include',
+      body: formData ? formData : body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('Сервер недоступен. Убедитесь, что бэкенд запущен.');
+  }
 
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
@@ -335,7 +340,7 @@ function App() {
       showNotice('success', `Оплата прошла. Заказ ${orderNumber(data.order_id)} готовится.`);
       await Promise.all([loadOrders(), loadProducts()]);
       if (isAdmin) await loadAdminOrders();
-      setActiveView('orders');
+      setActiveView('profile');
     } catch (error) {
       showNotice('error', `Оплата или создание заказа не прошли: ${error.message}`);
     } finally {
@@ -666,7 +671,7 @@ function CartLines({ cartItems, total, onChange, onCheckout, recommendations = [
         </div>
       ))}
       <div className="cart-total">
-        <span>?????</span>
+        <span>Итого</span>
         <strong>{formatMoney(total)}</strong>
       </div>
       {recommendations.length > 0 && (
@@ -934,7 +939,7 @@ function InventoryAdmin({ products, form, setForm, onSubmit, onDelete }) {
           <input type="number" value={form.quantity_in_stock} onChange={(event) => setForm({ ...form, quantity_in_stock: Number(event.target.value) })} placeholder="Остаток" />
           <label className="file-input">
             <Upload size={17} />
-            <span>{form.image ? form.image.name : '???????????'}</span>
+            <span>{form.image ? form.image.name : 'Выберите изображение'}</span>
             <input type="file" accept="image/*" onChange={(event) => setForm({ ...form, image: event.target.files?.[0] || null })} />
           </label>
         </div>
